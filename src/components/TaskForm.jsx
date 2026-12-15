@@ -1,10 +1,21 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-function TaskForm({ onAddTask, isSubmitting }) {
+function TaskForm({ onAddTask, isSubmitting, draftData }) {
   const [judul, setJudul] = useState("");
   const [mataKuliah, setMataKuliah] = useState("");
   const [deadline, setDeadline] = useState("H-3");
   const [deskripsi, setDeskripsi] = useState("");
+  const [isAiDraft, setIsAiDraft] = useState(false);
+
+  useEffect(() => {
+    if (draftData) {
+      setJudul(draftData.judul || "");
+      setMataKuliah(draftData.mataKuliah || "");
+      setDeadline(draftData.deadline || "H-7");
+      setDeskripsi(draftData.deskripsi || "");
+      setIsAiDraft(true);
+    }
+  }, [draftData]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,11 +32,21 @@ function TaskForm({ onAddTask, isSubmitting }) {
     setMataKuliah("");
     setDeadline("H-3");
     setDeskripsi("");
+    setIsAiDraft(false);
   };
 
   return (
     <form className="task-form" onSubmit={handleSubmit}>
       <h2>Tambah Tugas Baru (POST ke API)</h2>
+
+      {isAiDraft && (
+        <div className="ai-alert info" style={{ marginBottom: "14px" }}>
+          <strong>Mode Draf AI (Belum Tersimpan):</strong> Periksa atau ubah isian
+          form di bawah ini terlebih dahulu, lalu tekan tombol konfirmasi untuk
+          menyimpan.
+        </div>
+      )}
+
       <div className="form-grid">
         <div className="form-group">
           <label htmlFor="judul">Nama Tugas</label>
@@ -82,7 +103,11 @@ function TaskForm({ onAddTask, isSubmitting }) {
       </div>
 
       <button type="submit" className="btn-submit" disabled={isSubmitting}>
-        {isSubmitting ? "Mengirim ke API..." : "+ Tambah"}
+        {isSubmitting
+          ? "Mengirim ke API..."
+          : isAiDraft
+          ? "Konfirmasi & Simpan Draf"
+          : "+ Tambah"}
       </button>
     </form>
   );

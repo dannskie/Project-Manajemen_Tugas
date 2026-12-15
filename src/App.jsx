@@ -11,11 +11,13 @@ import {
 } from "./utils/taskUtils";
 import { useDebounce } from "./hooks/useDebounce";
 import "./App.css";
+import AiTaskAssistant from "./components/AiTaskAssistant.jsx";
 
 const API_URL = "https://jsonplaceholder.typicode.com/todos";
 const PAGE_SIZE = 4;
 
 function App() {
+  const [aiDraft, setAiDraft] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [fetchStatus, setFetchStatus] = useState("loading");
   const [errorMessage, setErrorMessage] = useState("");
@@ -180,7 +182,12 @@ function App() {
 
       <main className="main-content">
         <TaskSummary tasks={tasks} />
-        <TaskForm onAddTask={handleAddTask} isSubmitting={isSubmitting} />
+        <AiTaskAssistant onApplyDraft={setAiDraft} />
+        <TaskForm
+          onAddTask={handleAddTask}
+          isSubmitting={isSubmitting}
+          draftData={aiDraft}
+        />
 
         {fetchStatus === "loading" && (
           <div className="api-state-box loading-box">
