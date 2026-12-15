@@ -1,11 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import Header from "./components/Header";
 import TaskSummary from "./components/TaskSummary";
 import TaskForm from "./components/TaskForm";
 import TaskList from "./components/TaskList";
+import {
+  DEADLINE_OPTIONS,
+  formatApiTodosToTasks,
+  validateTaskInput,
+  filterTasks,
+} from "./utils/taskUtils";
+import { useDebounce } from "./hooks/useDebounce";
 import "./App.css";
 
 const API_URL = "https://jsonplaceholder.typicode.com/todos";
+const PAGE_SIZE = 4;
 
 function App() {
   const [tasks, setTasks] = useState([]);
@@ -13,36 +21,31 @@ function App() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchTasksFromAPI = async (customUrl = API_URL) => {
+  // State untuk optimisasi pencarian (debounced), filter, dan pagination
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedDeadline, setSelectedDeadline] = useState("ALL");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  // Optimisasi 1: Debounce input pencarian selama 300ms
+  const debouncedSearch = useDebounce(searchQuery, 300);
+
+  const fetchTasksFromAPI = useCallback(async (customUrl = API_URL) => {
     setFetchStatus("loading");
     setErrorMessage("");
 
     try {
       const response = await fetch(`${customUrl}?_limit=6`);
       if (!response.ok) {
-        throw new Error(`Gagal memuat data dari server (Status HTTP: ${response.status})`);
+        throw new Error(
+          `Gagal memuat data dari server (Status HTTP: ${response.status})`
+        );
       }
 
       const data = await response.json();
-      const deadlineOptions = ["H-1", "H-3", "H-7", "H-14"];
-      const courseOptions = [
-        "Pemrograman Web",
-        "Penjaminan Mutu Perangkat Lunak",
-        "Pemrograman Perangkat Bergerak",
-        "Proyek Tingkat",
-      ];
-
-      const formattedTasks = data.map((item, index) => ({
-        id: item.id,
-        judul: `Modul Tugas #${item.id}: ${item.title}`,
-        mataKuliah: courseOptions[index % courseOptions.length],
-        deadline: deadlineOptions[index % deadlineOptions.length],
-        deskripsi: item.completed
-          ? "Status sinkronisasi API: Referensi tugas telah diverifikasi."
-          : "Status sinkronisasi API: Tugas aktif dari server, segera kerjakan.",
-      }));
+      const formattedTasks = formatApiTodosToTasks(data);
 
       setTasks(formattedTasks);
+      setVisibleCount(PAGE_SIZE);
       setFetchStatus("success");
     } catch (error) {
       setErrorMessage(
@@ -50,11 +53,20 @@ function App() {
       );
       setFetchStatus("error");
     }
-  };
+  }, []);
+
   useEffect(() => {
     fetchTasksFromAPI();
-  }, []);
-  const handleAddTask = async (newTaskData) => {
+  }, [fetchTasksFromAPI]);
+
+  // Optimisasi 2: useCallback agar referensi handler stabil saat re-render
+  const handleAddTask = useCallback(async (newTaskData) => {
+    const validation = validateTaskInput(newTaskData);
+    if (!validation.isValid) {
+      alert(validation.error);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const response = await fetch(API_URL, {
@@ -89,15 +101,42 @@ function App() {
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, []);
 
-  const handleDeleteTask = (id) => {
+  const handleDeleteTask = useCallback((id) => {
     setTasks((prevTasks) => prevTasks.filter((task) => task.id !== id));
-  };
+  }, []);
 
-  const handleClearAll = () => {
+  const handleClearAll = useCallback(() => {
     setTasks([]);
-  };
+    setVisibleCount(PAGE_SIZE);
+  }, []);
+
+  const handleSearchChange = useCallback((e) => {
+    setSearchQuery(e.target.value);
+    setVisibleCount(PAGE_SIZE);
+  }, []);
+
+  const handleDeadlineChange = useCallback((e) => {
+    setSelectedDeadline(e.target.value);
+    setVisibleCount(PAGE_SIZE);
+  }, []);
+
+  const handleLoadMore = useCallback(() => {
+    setVisibleCount((prev) => prev + PAGE_SIZE);
+  }, []);
+
+  // Optimisasi 2: useMemo untuk mencegah filter ulang yang tidak perlu
+  const filteredTasks = useMemo(
+    () => filterTasks(tasks, debouncedSearch, selectedDeadline),
+    [tasks, debouncedSearch, selectedDeadline]
+  );
+
+  // Optimisasi 3: Pagination (batasi jumlah item yang dirender ke DOM sekaligus)
+  const visibleTasks = useMemo(
+    () => filteredTasks.slice(0, visibleCount),
+    [filteredTasks, visibleCount]
+  );
 
   return (
     <div className="app-container">
@@ -116,7 +155,7 @@ function App() {
             className="btn-sim"
             onClick={() => fetchTasksFromAPI(API_URL)}
           >
-            Muat Ulang API 
+            Muat Ulang API
           </button>
           <button
             type="button"
@@ -129,10 +168,12 @@ function App() {
             type="button"
             className="btn-sim danger"
             onClick={() =>
-              fetchTasksFromAPI("https://jsonplaceholder.typicode.com/endpoint-salah-404")
+              fetchTasksFromAPI(
+                "https://jsonplaceholder.typicode.com/endpoint-salah-404"
+              )
             }
           >
-            Simulasi Error 
+            Simulasi Error
           </button>
         </div>
       </section>
@@ -145,7 +186,10 @@ function App() {
           <div className="api-state-box loading-box">
             <div className="spinner"></div>
             <h3>Sedang memuat daftar tugas dari server API...</h3>
-            <p>Mohon tunggu sebentar, aplikasi sedang mengambil data secara asinkron.</p>
+            <p>
+              Mohon tunggu sebentar, aplikasi sedang mengambil data secara
+              asinkron.
+            </p>
           </div>
         )}
 
@@ -164,11 +208,49 @@ function App() {
         )}
 
         {fetchStatus === "success" && (
-          <TaskList
-            tasks={tasks}
-            onDeleteTask={handleDeleteTask}
-            onClearAll={handleClearAll}
-          />
+          <>
+            <section className="filter-bar">
+              <input
+                type="text"
+                className="filter-search-input"
+                placeholder="Cari judul tugas atau mata kuliah..."
+                value={searchQuery}
+                onChange={handleSearchChange}
+              />
+              <select
+                className="filter-deadline-select"
+                value={selectedDeadline}
+                onChange={handleDeadlineChange}
+                aria-label="Filter kategori deadline"
+              >
+                <option value="ALL">Semua Deadline</option>
+                {DEADLINE_OPTIONS.map((tier) => (
+                  <option key={tier} value={tier}>
+                    {tier}
+                  </option>
+                ))}
+              </select>
+            </section>
+
+            <TaskList
+              tasks={visibleTasks}
+              onDeleteTask={handleDeleteTask}
+              onClearAll={handleClearAll}
+            />
+
+            {visibleCount < filteredTasks.length && (
+              <div className="load-more-container">
+                <button
+                  type="button"
+                  className="btn-load-more"
+                  onClick={handleLoadMore}
+                >
+                  Muat Lebih Banyak ({filteredTasks.length - visibleCount}{" "}
+                  tersisa)
+                </button>
+              </div>
+            )}
+          </>
         )}
       </main>
     </div>

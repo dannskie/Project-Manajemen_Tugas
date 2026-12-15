@@ -379,3 +379,47 @@ body {
 .btn-retry:hover {
   background: #b91c1c;
 }
+
+.filter-bar {
+  display: flex;
+  gap: 12px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+
+.filter-search-input {
+  flex: 1;
+  min-width: 220px;
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+
+.filter-deadline-select {
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  background-color: #ffffff;
+}
+
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  margin: 16px 0 24px;
+}
+
+.btn-load-more {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background-color: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-load-more:hover {
+  background-color: #1d4ed8;
+}
