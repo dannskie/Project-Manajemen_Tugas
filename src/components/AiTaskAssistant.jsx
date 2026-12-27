@@ -1,13 +1,14 @@
 import { useState } from "react";
 
-const BACKEND_BASE_URL = "http://localhost:3000";
+const BACKEND_BASE_URL =
+  import.meta.env.VITE_API_URL?.replace(/\/$/, "") || "http://localhost:3000";
 
 function AiTaskAssistant({ onApplyDraft }) {
   const [token, setToken] = useState(
     () => localStorage.getItem("ai_access_token") || ""
   );
-  const [username, setUsername] = useState("mahasiswa");
-  const [password, setPassword] = useState("ppw2026");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
 
   const [prompt, setPrompt] = useState("");

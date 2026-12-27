@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  InternalServerErrorException,
   Post,
   UnauthorizedException,
   UseGuards,
@@ -13,10 +14,18 @@ import { AiAuthGuard, generateSessionToken } from './guards/ai-auth.guard.js';
 export class AiController {
   constructor(private readonly aiService: AiService) {}
 
-  // Endpoint login sederhana agar frontend memperoleh Bearer token tanpa hardcode rahasia
   @Post('login')
   login(@Body() body: { username?: string; password?: string }) {
-    if (body?.username === 'mahasiswa' && body?.password === 'ppw2026') {
+    const expectedUser = process.env.AI_DEMO_USERNAME;
+    const expectedPass = process.env.AI_DEMO_PASSWORD;
+
+    if (!expectedUser || !expectedPass) {
+      throw new InternalServerErrorException(
+        'Kredensial sesi AI belum dikonfigurasi di server.',
+      );
+    }
+
+    if (body?.username === expectedUser && body?.password === expectedPass) {
       return {
         access_token: generateSessionToken(body.username),
         username: body.username,
@@ -25,7 +34,6 @@ export class AiController {
     throw new UnauthorizedException('Username atau password salah.');
   }
 
-  // Endpoint utama AI: diproteksi Guard + divalidasi DTO + dinormalisasi di service
   @UseGuards(AiAuthGuard)
   @Post('parse-task')
   async parseTask(@Body() dto: ParseTaskDto) {
